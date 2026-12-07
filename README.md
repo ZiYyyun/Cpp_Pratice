@@ -1,59 +1,54 @@
-# cpp_pra
+# C++ 数据结构练习
 
-C++ 数据结构练习仓库，按知识点章节 / 数据结构类别组织。
+跟着动画读自己的 C++ 源码，再到对应章节写代码。打开 [在线学习实验室](https://ziyyyun.github.io/Cpp_Pratice/) ，也可以在本地双击 `docs/index.html`。
 
-## 目录结构
+## 工程目录
 
-```
-.
-├── 01_pointer_array/              # 第 1 章 指针与数组
-│   ├── arr_pp_demo.cpp            # 指针算术访问数组元素
-│   ├── ptr_for_arr.cpp            # 通过指针遍历数组
-│   └── ptr_for_arr.h
-├── 02_linear_list/                # 第 2 章 线性表
-│   ├── sequential_list/           # 顺序表
-│   │   ├── Dynamic_arr.cpp
-│   │   └── Dynamic_arr.hpp
-│   └── linked_list/               # 单链表
-│       ├── List.cpp
-│       └── List.hpp
-├── 03_stack_queue/                # 第 3 章 栈与队列
-│   ├── Stack.cpp / Stack.h
-│   ├── Queue.cpp / Queue.h
-│   └── Circular_Queue.cpp / Circular_Queue.h   # 循环队列（暂未加入构建）
-├── main.cpp                       # 总入口，串起各章示例
-├── CMakeLists.txt                 # CMake / Visual Studio（打开文件夹）构建配置
-├── Makefile.win                   # Dev-C++ 构建
-└── pro1.dev                       # Dev-C++ 工程文件
+```text
+app/main.cpp                         原有示例入口
+chapters/
+  01_pointer_array/                  指针与数组
+  02_linear_list/                    顺序表、单链表
+  03_stack_queue/                    栈、链式队列、循环队列草稿
+  04_string/                         顺序串、BF、KMP
+  05_matrix/                         矩阵的连续存储与转置
+  06_generalized_list/               广义表
+  07_tree/                           二叉树、二叉搜索树、小顶堆
+  08_graph/                          邻接矩阵、BFS、DFS
+  09_search/                         顺序查找、折半查找、哈希表
+  10_sorting/                        冒泡排序、快速排序、归并排序
+docs/                                GitHub Pages 学习网页
+tools/dev-cpp/                       Dev-C++ 5.11 工程
+tools/sync_site_sources.py           同步网页展示的章节源码
 ```
 
-## 构建方式
+## 怎么开始写
 
-### Visual Studio（推荐，VS 2019 及以上）
+第 01–03 章保留原有示例。顺序表的 `insert`、`remove`、`get` 还在练习中。`Circular_Queue.cpp` 是原有草稿，声明和定义需要对齐，构造与边界条件也需要补齐。修好后，可以把它加入 CMake 的 `pro1` 源文件列表。
 
-需要安装「使用 C++ 的桌面开发」工作负载（含 MSVC 编译器与 CMake）。
+第 04–10 章是练习骨架。先看头文件的成员和接口，再找到同名 `.cpp` 里的 TODO。普通函数里的 `throw std::logic_error(...)` 是占位，完成该函数时删掉它。涉及自己申请节点的类，还要补上析构函数里的释放逻辑。
 
-1. 打开 Visual Studio → **文件 → 打开 → 文件夹**，选择本仓库目录；
-2. VS 会读取仓库根目录的 `CMakeLists.txt` 完成配置；
-3. 在工具栏的启动项下拉框中选择 `pro1.exe`，按 **F5**（调试）或 **Ctrl+F5**（运行）。
+可以先写 `binarySearch`。整个练习库已经链接到 `pro1`，实现后，在 `app/main.cpp` 引入 `Search.hpp` 就能直接调用。试试下列三组输入，验算结果分别为 `2`、`-1`、`0`。
 
-也可以用命令行：
-
-```bash
-cmake -S . -B out/build && cmake --build out/build --config Debug
+```cpp
+int data[5] = { 3, 8, 14, 21, 32 };
+cout << binarySearch(data, 5, 14) << endl;
+cout << binarySearch(data, 5, 15) << endl;
+cout << binarySearch(data, 1, 3) << endl;
 ```
 
-### Dev-C++ 5.11
+## 构建和预览
 
-直接用 Dev-C++ 打开 `pro1.dev` 构建；或使用 `Makefile.win`（需 Dev-C++ 自带的 MinGW64 工具链）：
+CMake 需要 3.15 或更新版本，以及支持 C++11 的编译器。Visual Studio 可直接打开仓库文件夹，选择 `pro1.exe` 运行。
 
-```bash
-make -f Makefile.win
+```sh
+cmake -S . -B build
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
 ```
 
-构建产物 `pro1.exe` 将生成在项目根目录。
+CMake 默认编译原有示例及第 04–10 章骨架。CTest 运行原有示例，新增练习的边界用例放在各章节网页里，补完函数后可在 `main.cpp` 逐项验证。
 
-## 说明
+Dev-C++ 用户可打开 `tools/dev-cpp/pro1.dev` 构建第 01–03 章的原有示例，或在 MinGW64 工具链目录已加入 PATH 的终端使用 `mingw32-make -C tools/dev-cpp -f Makefile.win`。练习库使用上面的 CMake 构建方式。
 
-- `main.cpp` 中的 `#include "ptr_for_arr.h"` 等写法依赖 CMake 的 `target_include_directories`（Dev-C++ 则由 `Makefile.win` 中的 `-I` 提供），因此无需写长相对路径。
-- `Circular_Queue.cpp` 的实现与头文件声明暂不一致（构造/入队/出队函数名），因此未加入 CMake 与 Dev-C++ 的默认构建，仅作练习留存。
+修改章节源码（UTF-8）后，从根目录运行 `python tools/sync_site_sources.py`，网页就会显示最新代码。

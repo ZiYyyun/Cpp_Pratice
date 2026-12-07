@@ -1,0 +1,34 @@
+CPP = g++.exe
+WINDRES = windres.exe
+RM = rm.exe -f
+
+ROOT = ../..
+CHAPTERS = $(ROOT)/chapters
+CPPFLAGS = -I$(CHAPTERS)/01_pointer_array \
+           -I$(CHAPTERS)/02_linear_list/sequential_list \
+           -I$(CHAPTERS)/02_linear_list/linked_list \
+           -I$(CHAPTERS)/03_stack_queue
+CXXFLAGS = -std=c++11
+SOURCES = $(ROOT)/app/main.cpp \
+          $(CHAPTERS)/01_pointer_array/arr_pp_demo.cpp \
+          $(CHAPTERS)/01_pointer_array/ptr_for_arr.cpp \
+          $(CHAPTERS)/02_linear_list/sequential_list/Dynamic_arr.cpp \
+          $(CHAPTERS)/02_linear_list/linked_list/List.cpp \
+          $(CHAPTERS)/03_stack_queue/Stack.cpp \
+          $(CHAPTERS)/03_stack_queue/Queue.cpp
+HEADERS = $(wildcard $(CHAPTERS)/01_pointer_array/*.h \
+                     $(CHAPTERS)/02_linear_list/*/*.hpp \
+                     $(CHAPTERS)/03_stack_queue/*.h)
+
+.PHONY: all clean
+
+all: pro1.exe
+
+pro1.exe: $(SOURCES) $(HEADERS) pro1_private.res
+	$(CPP) $(CPPFLAGS) $(CXXFLAGS) $(SOURCES) pro1_private.res -o $@ -static-libgcc
+
+pro1_private.res: pro1_private.rc pro1.ico
+	$(WINDRES) -i $< --input-format=rc -o $@ -O coff
+
+clean:
+	$(RM) pro1.exe pro1_private.res
