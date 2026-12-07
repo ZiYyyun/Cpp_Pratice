@@ -25,3 +25,6 @@ build/
 Logs/
 Settings/
 debug.log
+
+# Dev-C++ local editor state
+*.layout
