@@ -186,6 +186,9 @@ main { min-width: 0; width: 100%; max-width: 1260px; margin-inline: auto; paddin
   font: 700 clamp(12px, 1.3vw, 17px) var(--mono);
   transition: left .37s cubic-bezier(.24,.83,.38,1), top .37s cubic-bezier(.24,.83,.38,1), background-color .23s, border-color .23s, color .23s, opacity .2s;
 }
+button.node { padding: 0; }
+button.node:hover { border-color: #56856b; box-shadow: 0 0 0 3px #d7e8d3; }
+button.node:focus-visible { outline-offset: 3px; }
 .node.spawn { animation: appear .26s ease-out; }
 .node.leave { opacity: 0; }
 @keyframes appear { from { opacity: 0; scale: .82; } to { opacity: 1; scale: 1; } }
@@ -209,11 +212,18 @@ main { min-width: 0; width: 100%; max-width: 1260px; margin-inline: auto; paddin
 .edge.leave { opacity: 0; }
 @keyframes edge-appear { from { opacity: .1; } to { opacity: 1; } }
 
+.scenarios { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 13px 9px; }
+.scenario { padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: #434b5d; font: 12px/1.5 var(--mono); }
+.scenario:hover { border-color: #a59ecb; }
+.scenario[aria-pressed="true"] { border-color: #c8bee9; background: #ece9f9; color: #413675; font-weight: 700; }
+.scene-hint { margin: 5px 14px 0; color: var(--muted); font-size: 12px; }
 .runtime { min-height: 44px; margin: 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; }
 .runtime div { display: flex; gap: 6px; }
 .runtime dt, .runtime dd { margin: 0; font: 12px/1.45 var(--mono); }
 .runtime dt { color: var(--muted); }
 .runtime dd { color: #244e3c; font-weight: 700; }
+.runtime dd.changed { animation: state-change .55s ease-out; border-radius: 4px; }
+@keyframes state-change { from { background: #d5edbd; } to { background: transparent; } }
 .playback { padding: 11px 13px 12px; border-top: 1px solid #e5e8ee; }
 .controls { display: flex; gap: 6px; align-items: center; }
 .control, #speed { min-width: 35px; height: 35px; padding: 0 8px; border: 1px solid #d3dae5; border-radius: 7px; background: #fff; font-size: 15px; }

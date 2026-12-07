@@ -23,6 +23,7 @@
   let chapter;
   let lesson;
   let activeStep = 0;
+  let frames = [];
   let codeLines = [];
   let stepButtons = [];
   let timer = null;
@@ -167,7 +168,13 @@
       let box = nodes.get(item.id);
       const isNew = !box;
       if (isNew) {
-        box = element("div", "node");
+        box = element(Number.isInteger(item.step) ? "button" : "div", "node");
+        if (box instanceof HTMLButtonElement) {
+          box.type = "button";
+          box.addEventListener("click", () => selectStep(Number(box.dataset.step)));
+        } else {
+          box.setAttribute("aria-hidden", "true");
+        }
         box.append(element("span", "node-value"), element("span", "node-caption"));
         nodeLayer.append(box);
         nodes.set(item.id, box);
@@ -180,6 +187,12 @@
       box.firstChild.textContent = item.text;
       box.lastChild.textContent = item.caption;
       box.lastChild.hidden = !item.caption;
+      if (box instanceof HTMLButtonElement) {
+        box.dataset.step = item.step;
+        box.setAttribute("aria-label", item.label);
+        if (item.step === activeStep) box.setAttribute("aria-current", "step");
+        else box.removeAttribute("aria-current");
+      }
     }
     for (const [id, item] of nodes) {
       if (!present.has(id) && !item.classList.contains("leave")) retire(nodes, id, item);
@@ -250,15 +263,19 @@
 
   function renderStep(index) {
     activeStep = index;
-    const { title, explanation, focus, nodes: diagram, edges: connections, values } = lesson.frames[index];
-    setText("step-count", (index + 1) + " / " + lesson.frames.length);
+    const { title, explanation, focus, nodes: diagram, edges: connections, values } = frames[index];
+    setText("step-count", (index + 1) + " / " + frames.length);
     setText("step-title", title);
     setText("step-detail", explanation);
     drawNodes(diagram);
     drawEdges(connections);
-    byId("runtime").replaceChildren(...Object.entries(values).map(([key, value]) => {
+    const runtime = byId("runtime");
+    const previous = new Map(Array.from(runtime.children, pair => [pair.firstChild.textContent, pair.lastChild.textContent]));
+    runtime.replaceChildren(...Object.entries(values).map(([key, value]) => {
       const pair = element("div");
-      pair.append(element("dt", "", key), element("dd", "", value));
+      const display = element("dd", "", value);
+      if (previous.has(key) && previous.get(key) !== String(value)) display.classList.add("changed");
+      pair.append(element("dt", "", key), display);
       return pair;
     }));
     highlight(focus);
@@ -268,12 +285,12 @@
       else button.removeAttribute("aria-current");
     });
     byId("previous").disabled = index === 0;
-    byId("next").disabled = index === lesson.frames.length - 1;
+    byId("next").disabled = index === frames.length - 1;
     updatePlayButton();
   }
 
   function updatePlayButton() {
-    const atEnd = activeStep === lesson.frames.length - 1;
+    const atEnd = activeStep === frames.length - 1;
     setText("play-icon", playing ? "Ⅱ" : atEnd ? "↺" : "▶");
     setText("play-label", playing ? "暂停" : atEnd ? "重播" : "播放");
   }
@@ -290,7 +307,7 @@
     const speed = Number(byId("speed").value);
     timer = setTimeout(() => {
       renderStep(activeStep + 1);
-      if (activeStep === lesson.frames.length - 1) pause();
+      if (activeStep === frames.length - 1) pause();
       else schedule();
     }, 1650 / speed);
   }
@@ -379,12 +396,6 @@
     pause();
     chapter = section;
     lesson = topic;
-    cancelAnimationFrame(edgeAnimation);
-    currentEdges = [];
-    nodes.clear();
-    edges.clear();
-    nodeLayer.replaceChildren();
-    edgeLayer.replaceChildren();
     document.title = chapter.title + " · 数据结构实验室";
     setText("chapter-id", "第 " + chapter.number + " 章");
     setText("chapter-title", chapter.title);
@@ -399,7 +410,25 @@
     renderTabs(focusTab);
     renderSource();
     renderQuestion();
-    stepButtons = lesson.frames.map((item, index) => {
+    const index = chapters.indexOf(chapter);
+    footerLink("previous-chapter", chapters[index - 1], true);
+    footerLink("next-chapter", chapters[index + 1], false);
+    renderScenarios();
+    if (changedChapter) window.scrollTo(0, 0);
+  }
+
+  function activateFrames(nextFrames) {
+    pause();
+    cancelAnimationFrame(edgeAnimation);
+    currentEdges = [];
+    nodes.clear();
+    edges.clear();
+    nodeLayer.replaceChildren();
+    edgeLayer.replaceChildren();
+    frames = nextFrames;
+    byId("runtime").replaceChildren();
+    byId("scene-hint").hidden = !frames.some(item => item.nodes.some(node => Number.isInteger(node.step)));
+    stepButtons = frames.map((item, index) => {
       const button = element("button");
       const label = "第 " + (index + 1) + " 步：" + item.title;
       button.type = "button";
@@ -409,20 +438,46 @@
       return button;
     });
     byId("timeline").replaceChildren(...stepButtons);
-    const index = chapters.indexOf(chapter);
-    footerLink("previous-chapter", chapters[index - 1], true);
-    footerLink("next-chapter", chapters[index + 1], false);
     renderStep(0);
-    if (changedChapter) window.scrollTo(0, 0);
   }
 
+  function renderScenarios() {
+    const group = byId("scenarios");
+    const scenarios = lesson.scenarios || [];
+    group.hidden = scenarios.length === 0;
+    const buttons = scenarios.map((scenario, index) => {
+      const button = element("button", "scenario", scenario.label);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(index === 0));
+      button.addEventListener("click", () => {
+        for (const choice of buttons) choice.setAttribute("aria-pressed", String(choice === button));
+        activateFrames(scenario.frames);
+      });
+      return button;
+    });
+    group.replaceChildren(...buttons);
+    activateFrames(scenarios[0]?.frames ?? lesson.frames);
+  }
+
+  function handleStepKeys(event) {
+    const adjustments = { ArrowLeft: activeStep - 1, ArrowRight: activeStep + 1, Home: 0, End: frames.length - 1 };
+    if (!Object.hasOwn(adjustments, event.key)) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(frames.length - 1, adjustments[event.key]));
+    selectStep(next);
+    if (event.currentTarget.id === "timeline") stepButtons[next].focus();
+    else scene.querySelector('button[aria-current="step"]')?.focus();
+  }
+
+  byId("timeline").addEventListener("keydown", handleStepKeys);
+  scene.addEventListener("keydown", handleStepKeys);
   byId("menu-toggle").addEventListener("click", event => setMenu(event.currentTarget.getAttribute("aria-expanded") === "false"));
   byId("play").addEventListener("click", () => {
     if (playing) {
       pause();
       return;
     }
-    if (activeStep === lesson.frames.length - 1) renderStep(0);
+    if (activeStep === frames.length - 1) renderStep(0);
     playing = true;
     updatePlayButton();
     schedule();

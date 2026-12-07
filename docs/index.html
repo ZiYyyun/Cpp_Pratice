@@ -10,6 +10,10 @@
   <script defer src="assets/sources.js"></script>
   <script defer src="assets/lessons.js"></script>
   <script defer src="assets/practice-lessons.js"></script>
+  <script defer src="assets/lesson-tools.js"></script>
+  <script defer src="assets/core-operations.js"></script>
+  <script defer src="assets/practice-operations.js"></script>
+  <script defer src="assets/tree-operations.js"></script>
   <script defer src="assets/study.js"></script>
 </head>
 <body>
@@ -55,10 +59,12 @@
               <h2 id="diagram-title"></h2>
               <span id="step-count" class="step-count"></span>
             </header>
-            <div id="scene" class="scene" aria-hidden="true">
-              <div id="edge-layer" class="edge-layer"></div>
+            <div id="scenarios" class="scenarios" role="group" aria-label="切换演示用例" hidden></div>
+            <div id="scene" class="scene">
+              <div id="edge-layer" class="edge-layer" aria-hidden="true"></div>
               <div id="node-layer" class="node-layer"></div>
             </div>
+            <p id="scene-hint" class="scene-hint" hidden>点数组格子，跳到那一轮。</p>
             <dl id="runtime" class="runtime" aria-label="当前状态"></dl>
             <div class="playback">
               <div class="controls" aria-label="动画控制">
