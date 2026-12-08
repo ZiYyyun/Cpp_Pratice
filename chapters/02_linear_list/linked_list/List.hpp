@@ -13,7 +13,9 @@ class List
 
 public:
 	List();
-	void ListallElem(Node* head);
+	void print();
+  void fine(int val);
+  void ListallElem(Node* head);
 	void removeElem(int pos);
 	void insertElem(int pos, int val);
 };

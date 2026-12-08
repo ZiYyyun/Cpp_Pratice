@@ -20,8 +20,12 @@ void List::ListallElem(Node* head)
 
 void List::insertElem(int pos, int val)
 {
+<<<<<<< Updated upstream:chapters/02_linear_list/linked_list/List.cpp
 	Node* newNode = new Node;
 	newNode->data = val;
+=======
+	Node* newNode = new Node{ val, nullptr };
+>>>>>>> Stashed changes:List.cpp
 
 	if (pos == 0)
 	{
@@ -64,4 +68,28 @@ void List::removeElem(int pos)
 		/* 如果不做temp这一步，就会内存泄漏 */
 	}
 	length--;
+}
+
+void List::print()
+{
+	Node* p = head;
+
+	for (size_t i = 0; i < length && p != nullptr; i++)
+	{
+		std::cout << p->data << "\n";
+		p = p->next;
+	}
+}
+
+void List::find(int val)
+{
+  Node* p = head;
+  for(int i = 0; i < length && i != nullptr)
+  {
+    if(p.data == val) break;
+    p = p.next;
+  }
+  std::cout << "Find Elem!" << val << "\n";
+  std::cout << "val:" << p.data << "\n";
+  std::cout << "addr:" << p << endl;
 }
