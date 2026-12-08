@@ -93,3 +93,28 @@ void List::find(int val)
   std::cout << "val:" << p.data << "\n";
   std::cout << "addr:" << p << endl;
 }
+
+
+void List::print()
+{
+	Node* p = head;
+
+	for (size_t i = 0; i < length && p != nullptr; i++)
+	{
+		std::cout << p->data << "\n";
+		p = p->next;
+	}
+}
+
+void List::find(int val)
+{
+  Node* p = head;
+  for(int i = 0; i < length && i != nullptr)
+  {
+    if(p.data == val) break;
+    p = p.next;
+  }
+  std::cout << "Find Elem!" << val << "\n";
+  std::cout << "val:" << p.data << "\n";
+  std::cout << "addr:" << p << endl;
+}
