@@ -20,12 +20,7 @@ void List::ListallElem(Node* head)
 
 void List::insertElem(int pos, int val)
 {
-<<<<<<< Updated upstream:chapters/02_linear_list/linked_list/List.cpp
-	Node* newNode = new Node;
-	newNode->data = val;
-=======
 	Node* newNode = new Node{ val, nullptr };
->>>>>>> Stashed changes:List.cpp
 
 	if (pos == 0)
 	{
