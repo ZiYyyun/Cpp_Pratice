@@ -1,5 +1,6 @@
 #include "MyString.hpp"
 #include <stdexcept>
+#include <cstring>
 
 MyString::MyString()
 {
@@ -9,10 +10,15 @@ MyString::MyString()
 
 bool MyString::assign(const char* text)
 {
-	// TODO: 给 '\0' 留一个位置。遇到 nullptr 或过长的串，返回 false 并保留原串。
-	if ((text == nullptr) && (sizeof(text) >= CAPACITY)) return false;
-	
-	throw std::logic_error("TODO: MyString::assign");
+	if (text == nullptr) return false;
+
+	int len = static_cast<int>(std::strlen(text));
+	if (len >= CAPACITY) return false;
+
+	std::strcpy(data, text);
+	length = len;
+
+	return true;
 }
 
 int MyString::findBF(const MyString& pattern) const
