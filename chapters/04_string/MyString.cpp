@@ -3,13 +3,15 @@
 
 MyString::MyString()
 {
-	// TODO: 约定空串的 length，并写入结束符。
-	throw std::logic_error("TODO: MyString::MyString");
+	length = 0;
+	data[0] = '\0';
 }
 
 bool MyString::assign(const char* text)
 {
 	// TODO: 给 '\0' 留一个位置。遇到 nullptr 或过长的串，返回 false 并保留原串。
+	if ((text == nullptr) && (sizeof(text) >= CAPACITY)) return false;
+	
 	throw std::logic_error("TODO: MyString::assign");
 }
 
