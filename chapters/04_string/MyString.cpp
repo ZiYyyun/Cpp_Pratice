@@ -51,6 +51,8 @@ void MyString::buildNext(int next[]) const {
 
   next[0] = -1;
 
+  
+
 }
 
 int MyString::findKMP(const MyString &pattern) const {
