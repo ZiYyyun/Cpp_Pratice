@@ -60,26 +60,31 @@
       else if (warn.indexOf(idKey) >= 0) { fill = "var(--amber-soft)"; stroke = "var(--amber)"; }
       else if (done.indexOf(idKey) >= 0) { fill = "var(--lavender-soft)"; stroke = "var(--lavender)"; }
 
+      var ng = SVG.el("g", {
+        "data-flip-id": "tree-n-" + idKey,
+        "data-ghost-label": String(v)
+      });
       if (cur === idKey || leak.indexOf(idKey) >= 0) {
-        svg.appendChild(SVG.el("circle", {
+        ng.appendChild(SVG.el("circle", {
           cx: p.x, cy: p.y, r: 22, fill: "none", stroke: stroke, "stroke-width": 1.8, class: "svg-node-halo"
         }));
       }
-      svg.appendChild(SVG.el("circle", {
+      ng.appendChild(SVG.el("circle", {
         cx: p.x, cy: p.y, r: 19, fill: fill, stroke: stroke, "stroke-width": 2.2,
         "stroke-dasharray": leak.indexOf(idKey) >= 0 ? "4 3" : ""
       }));
-      svg.appendChild(SVG.el("text", {
+      ng.appendChild(SVG.el("text", {
         x: p.x, y: p.y + 5, "text-anchor": "middle", fill: "var(--text-main)",
         "font-size": "13", "font-weight": "800", class: "mono"
       }, v));
 
       if (opts.noteMap && opts.noteMap[idKey] !== undefined) {
-        svg.appendChild(SVG.el("text", {
+        ng.appendChild(SVG.el("text", {
           x: p.x + 25, y: p.y + 4, fill: "var(--lavender)",
           "font-size": "10.5", "font-weight": "800", class: "mono"
         }, opts.noteMap[idKey]));
       }
+      svg.appendChild(ng);
     });
 
     if (!lay.nodes.length) {
@@ -180,6 +185,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-t="in">中序遍历 (升序)</button>' +
           '<button type="button" class="case-pill" data-t="pre">先序遍历</button>' +
@@ -266,6 +272,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<input id="bst-v" class="lab-inp" style="width:62px" type="number" value="25" />' +
           '<button type="button" class="run-custom-btn" id="bst-ins">插入 insert</button>' +
@@ -373,6 +380,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-d="two">删双孩子根节点 (后继顶替)</button>' +
           '<button type="button" class="case-pill" data-d="post">~SearchTree 后序安全析构</button>' +
@@ -485,6 +493,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<input id="hp-v" class="lab-inp" style="width:58px" type="number" value="6" />' +
           '<button type="button" class="run-custom-btn" id="hp-push">入堆 push (上浮)</button>' +
@@ -583,6 +592,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<span style="font-size:12px;font-weight:700;color:var(--text-muted)">💡 拖拽顶点或点击矩阵单元格，或试预设：</span>' +
           '<button type="button" class="case-pill" id="ge-add">连接 (3, 4)</button>' +
@@ -810,6 +820,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-b="ok">标准 BFS (入队即标 visited)</button>' +
           '<button type="button" class="case-pill bug-btn" data-b="bug">💥 错误示范：出队才标 visited</button>';
@@ -880,6 +891,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-i="conn">连通图深潜与回溯</button>' +
           '<button type="button" class="case-pill" data-i="isl">含孤岛非连通图 ({0,1,2} | {3,4})</button>';
@@ -944,6 +956,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<input id="bs-t" class="lab-inp" style="width:62px" type="number" value="62" />' +
           '<button type="button" class="run-custom-btn" id="bs-go">折半查找</button>' +
@@ -1022,6 +1035,8 @@
           var nd = document.createElement("div");
           nd.className = "slot-box " + (bIdx === hlBucket && k === hlKey ? "focus-lime" : "");
           nd.style.cssText = "width:52px;height:36px;font-size:13px;border-radius:9px;";
+          nd.setAttribute("data-flip-id", "hash-" + bIdx + "-" + k);
+          nd.setAttribute("data-ghost-label", String(k));
           nd.textContent = String(k);
           row.appendChild(nd);
         });
@@ -1094,6 +1109,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<input id="hs-k" class="lab-inp" style="width:62px" type="number" value="-7" />' +
           '<button type="button" class="run-custom-btn" id="hs-ins">安全插入 key</button>' +
@@ -1174,6 +1190,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-hr="mid">删链中节点 (key=12)</button>' +
           '<button type="button" class="case-pill" data-hr="head">删桶首节点 (key=7)</button>' +
@@ -1285,6 +1302,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-b="std">标准逆序上浮 [5, 1, 4, 2, 3]</button>' +
           '<button type="button" class="case-pill" data-b="fast">已排好序 [1, 2, 3, 4, 5] (1轮剪枝!)</button>';
@@ -1481,6 +1499,7 @@
       sublab: sublab,
       mount: mount,
       setupToolbar: function (bar, pl) {
+        pl.disableAutoZoom = true;
         bar.innerHTML =
           '<button type="button" class="case-pill active" data-mg="stab">归并合并与 3ₐ/3ᵦ 稳定性证明</button>' +
           '<button type="button" class="case-pill" data-mg="duel">⚔️ 冒泡 vs 快排 vs 归并同屏实测</button>';
@@ -1543,8 +1562,9 @@
           var tItem = st.temp[k];
           var ts = document.createElement("div");
           ts.className = "arr-slot";
+          var flipAttr = tItem ? (' data-flip-id="mtemp-' + k + '" data-ghost-label="' + esc(tItem.lbl) + '"') : "";
           ts.innerHTML =
-            '<div class="slot-box ' + (tItem ? "focus-lime" : "inactive") + '" style="width:48px;height:44px">' + (tItem ? esc(tItem.lbl) : "·") + "</div>" +
+            '<div class="slot-box ' + (tItem ? "focus-lime" : "inactive") + '" style="width:48px;height:44px"' + flipAttr + ">" + (tItem ? esc(tItem.lbl) : "·") + "</div>" +
             '<div class="slot-idx">temp[' + k + "]</div>";
           botRow.appendChild(ts);
         }

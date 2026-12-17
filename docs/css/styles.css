@@ -834,13 +834,13 @@ body.sidebar-collapsed .lab-main {
 }
 .run-custom-btn:active { transform: translateY(1px); }
 
-/* Interactive Dot-Matrix Graph-Paper Canvas with Mouse-Reactive Spotlight */
+/* Interactive Dot-Matrix Graph-Paper Canvas with Camera Rig & Spotlight */
 .dot-canvas {
   --mx: 50%;
   --my: 50%;
   position: relative;
   flex: 1;
-  min-height: 298px;
+  min-height: 306px;
   margin: 14px 16px 10px;
   padding: 18px 14px;
   border-radius: var(--r-md);
@@ -854,8 +854,73 @@ body.sidebar-collapsed .lab-main {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden;
+}
+
+.stage-camera-rig {
+  width: 100%;
+  min-height: 266px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 0 0;
+  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.camera-hud-btn {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 15;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card-glass);
+  backdrop-filter: blur(8px);
+  color: var(--text-sec);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.16s ease;
+}
+
+.camera-hud-btn:hover {
+  border-color: var(--lavender);
+  color: var(--lavender);
+}
+
+.camera-hud-btn.active {
+  border-color: var(--lavender-border);
+  color: var(--lavender);
+}
+
+.ghost-pop-chip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 14;
+  border-radius: 12px;
+  border: 2px solid var(--rose);
+  background: var(--rose-soft);
+  color: var(--rose);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(225, 29, 72, 0.25);
+  will-change: transform, opacity;
+}
+
+svg [data-flip-id] {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 /* Live State + Silicon Heap Memory X-Ray Strip */
@@ -1578,44 +1643,104 @@ body.sidebar-collapsed .lab-main {
 }
 
 /* ==========================================================================
-   5. GLOBAL FLOATING DRAGGABLE COMPANION & HOLOGRAPHIC SUBTITLE POD
-      ("小指 · int* ptr" — Draggable, Expressive SVG Sprite, Subtitle Morph!)
+   5. GLOBAL FLOATING TRANSLUCENT RGB COMPANION & BOUNCY SUBTITLE POD
+      ("PTR-01 · 指针精灵" — Frosted Translucent + Animated RGB Border + Bouncy Text)
    ========================================================================== */
+@property --rgb-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rgbSpin {
+  to { --rgb-angle: 360deg; }
+}
+
+@keyframes rgbAura {
+  0%, 100% {
+    box-shadow:
+      0 20px 48px -10px rgba(10, 14, 26, 0.45),
+      0 0 22px -4px rgba(109, 92, 231, 0.42);
+  }
+  33% {
+    box-shadow:
+      0 20px 48px -10px rgba(10, 14, 26, 0.45),
+      0 0 24px -4px rgba(190, 242, 100, 0.4);
+  }
+  66% {
+    box-shadow:
+      0 20px 48px -10px rgba(10, 14, 26, 0.45),
+      0 0 24px -4px rgba(56, 189, 248, 0.42);
+  }
+}
+
 .companion-pod {
   position: fixed;
   right: 24px;
   bottom: 22px;
-  width: min(410px, calc(100vw - 28px));
+  width: min(416px, calc(100vw - 28px));
   z-index: 88;
-  background: rgba(20, 23, 35, 0.94);
-  backdrop-filter: blur(18px);
-  color: #F3F4F6;
-  border: 1.5px solid rgba(165, 153, 255, 0.42);
+  background: rgba(18, 22, 34, 0.56);
+  backdrop-filter: blur(20px) saturate(168%);
+  -webkit-backdrop-filter: blur(20px) saturate(168%);
+  color: #F8FAFC;
+  border: none;
   border-radius: 20px;
-  box-shadow:
-    0 20px 50px -10px rgba(10, 14, 26, 0.55),
-    0 0 0 1px rgba(190, 242, 100, 0.14);
+  animation: rgbAura 5.4s ease-in-out infinite;
   overflow: hidden;
   user-select: none;
   touch-action: none;
-  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease, background-color 0.22s ease, box-shadow 0.25s ease;
+}
+
+.companion-pod:hover {
+  background: rgba(18, 22, 34, 0.72);
+}
+
+/* Dynamic Flowing RGB Rainbow Border Ring */
+.companion-pod::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--rgb-angle),
+    #ff4d8d,
+    #fbbf24,
+    #bef264,
+    #34d399,
+    #38bdf8,
+    #818cf8,
+    #c084fc,
+    #ff4d8d
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: rgbSpin 3.2s linear infinite;
+  pointer-events: none;
+  z-index: 5;
 }
 
 .companion-pod.is-dragging {
   transition: none !important;
   cursor: grabbing !important;
-  box-shadow: 0 28px 64px -8px rgba(10, 14, 26, 0.72), 0 0 0 2px #BEF264;
+  background: rgba(18, 22, 34, 0.78);
+  box-shadow: 0 28px 64px -8px rgba(10, 14, 26, 0.65), 0 0 28px rgba(190, 242, 100, 0.48);
+}
+
+.companion-pod.mood-warn::before {
+  animation-duration: 1.4s;
 }
 
 .companion-pod.mood-warn {
-  border-color: rgba(251, 113, 133, 0.75);
-  box-shadow: 0 20px 48px -10px rgba(225, 29, 72, 0.4), 0 0 22px rgba(225, 29, 72, 0.28);
+  box-shadow: 0 20px 48px -10px rgba(225, 29, 72, 0.46), 0 0 26px rgba(244, 63, 94, 0.42);
 }
 
-.companion-pod.mood-party,
-.companion-pod.mood-eureka {
-  border-color: rgba(190, 242, 100, 0.8);
-  box-shadow: 0 20px 48px -10px rgba(132, 204, 22, 0.35), 0 0 22px rgba(190, 242, 100, 0.25);
+.companion-pod.mood-party::before,
+.companion-pod.mood-eureka::before {
+  animation-duration: 2.1s;
 }
 
 /* Cinema Subtitle Bar Mode ("字幕条模式") */
@@ -1768,10 +1893,44 @@ body.sidebar-collapsed .lab-main {
 
 .cp-speech {
   font-size: 13px;
-  line-height: 1.58;
-  color: #F1F5F9;
+  line-height: 1.62;
+  color: #F8FAFC;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
   user-select: text;
   min-height: 40px;
+}
+
+.cp-char {
+  display: inline-block;
+  opacity: 0;
+  animation: cpCharJump 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation-delay: var(--cd, 0ms);
+  will-change: transform, opacity;
+}
+
+@keyframes cpCharJump {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.7);
+    filter: blur(2.5px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.07);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.cp-speech.instant-reveal .cp-char {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
 }
 
 .cp-speech code {
@@ -1779,22 +1938,13 @@ body.sidebar-collapsed .lab-main {
   font-size: 11.5px;
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(190, 242, 100, 0.16);
+  background: rgba(190, 242, 100, 0.18);
   color: #D9F99D;
   font-weight: 700;
 }
 
 .cp-speech strong {
-  color: #C4B5FD;
-}
-
-.cp-speech.pop-text {
-  animation: speechReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes speechReveal {
-  from { opacity: 0.35; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  color: #DDD6FE;
 }
 
 /* Interactive Quick-Action Chips inside Companion */

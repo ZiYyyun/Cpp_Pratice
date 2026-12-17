@@ -26,6 +26,7 @@
     var strip = document.createElement("div");
     strip.className = "arr-strip";
 
+    var seenArr = {};
     arr.forEach(function (val, i) {
       var isValid = i < size;
       var slot = document.createElement("div");
@@ -50,6 +51,12 @@
       if (tones[i]) cls += " " + tones[i];
       box.className = cls;
       box.textContent = (val === null || val === undefined) ? "·" : String(val);
+      if (isValid && val !== null && val !== undefined && val !== "??") {
+        var vk = String(val);
+        seenArr[vk] = (seenArr[vk] || 0) + 1;
+        box.setAttribute("data-flip-id", "arr-val-" + vk + "-" + seenArr[vk]);
+        box.setAttribute("data-ghost-label", vk);
+      }
       slot.appendChild(box);
 
       var idxEl = document.createElement("div");
@@ -95,8 +102,10 @@
     svg.appendChild(SVG.defs());
 
     if (st.floating) {
-      svg.appendChild(SVG.el("rect", { x: 34, y: 12, width: 92, height: 36, rx: 10, fill: "var(--lime-soft)", stroke: "#84CC16", "stroke-width": 2 }));
-      svg.appendChild(SVG.el("text", { x: 80, y: 35, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "13", "font-weight": "800", class: "mono" }, "new:" + st.floating.val));
+      var fg = SVG.el("g", { "data-flip-id": "ll-float-" + st.floating.val, "data-ghost-label": String(st.floating.val) });
+      fg.appendChild(SVG.el("rect", { x: 34, y: 12, width: 92, height: 36, rx: 10, fill: "var(--lime-soft)", stroke: "#84CC16", "stroke-width": 2 }));
+      fg.appendChild(SVG.el("text", { x: 80, y: 35, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "13", "font-weight": "800", class: "mono" }, "new:" + st.floating.val));
+      svg.appendChild(fg);
     }
 
     function drawNode(n, x, y, isLeak) {
@@ -106,22 +115,27 @@
       else if (n.tone === "lav") { fill = "var(--lavender-soft)"; stroke = "var(--lavender)"; }
       else if (n.tone === "amber") { fill = "var(--amber-soft)"; stroke = "var(--amber)"; }
 
+      var ng = SVG.el("g", {
+        "data-flip-id": (isLeak ? "ll-leak-" : "ll-node-") + n.val,
+        "data-ghost-label": String(n.val)
+      });
       if (n.label) {
-        svg.appendChild(SVG.el("text", { x: x + 42, y: y - 9, "text-anchor": "middle", fill: isLeak ? "var(--rose)" : "var(--lavender)", "font-size": "11", "font-weight": "800", class: "mono" }, n.label));
+        ng.appendChild(SVG.el("text", { x: x + 42, y: y - 9, "text-anchor": "middle", fill: isLeak ? "var(--rose)" : "var(--lavender)", "font-size": "11", "font-weight": "800", class: "mono" }, n.label));
       }
       if (n.tone === "lime" || n.tone === "rose") {
-        svg.appendChild(SVG.el("rect", {
+        ng.appendChild(SVG.el("rect", {
           x: x - 3, y: y - 3, width: 90, height: 50, rx: 13,
           fill: "none", stroke: stroke, "stroke-width": 1.6, class: "svg-node-halo"
         }));
       }
-      svg.appendChild(SVG.el("rect", { x: x, y: y, width: 84, height: 44, rx: 11, fill: fill, stroke: stroke, "stroke-width": 2, "stroke-dasharray": isLeak ? "4 3" : "" }));
-      svg.appendChild(SVG.el("line", { x1: x + 54, y1: y, x2: x + 54, y2: y + 44, stroke: stroke, "stroke-width": 1.3 }));
-      svg.appendChild(SVG.el("text", { x: x + 27, y: y + 27, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "15", "font-weight": "800", class: "mono" }, n.val));
-      svg.appendChild(SVG.el("text", { x: x + 69, y: y + 26, "text-anchor": "middle", fill: "var(--text-muted)", "font-size": "10", class: "mono" }, "•"));
+      ng.appendChild(SVG.el("rect", { x: x, y: y, width: 84, height: 44, rx: 11, fill: fill, stroke: stroke, "stroke-width": 2, "stroke-dasharray": isLeak ? "4 3" : "" }));
+      ng.appendChild(SVG.el("line", { x1: x + 54, y1: y, x2: x + 54, y2: y + 44, stroke: stroke, "stroke-width": 1.3 }));
+      ng.appendChild(SVG.el("text", { x: x + 27, y: y + 27, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "15", "font-weight": "800", class: "mono" }, n.val));
+      ng.appendChild(SVG.el("text", { x: x + 69, y: y + 26, "text-anchor": "middle", fill: "var(--text-muted)", "font-size": "10", class: "mono" }, "•"));
       if (n.addr) {
-        svg.appendChild(SVG.el("text", { x: x + 42, y: y + 58, "text-anchor": "middle", fill: "var(--text-muted)", "font-size": "9.5", class: "mono" }, n.addr));
+        ng.appendChild(SVG.el("text", { x: x + 42, y: y + 58, "text-anchor": "middle", fill: "var(--text-muted)", "font-size": "9.5", class: "mono" }, n.addr));
       }
+      svg.appendChild(ng);
     }
 
     nodes.forEach(function (n, i) {
@@ -1029,8 +1043,10 @@
         else if (hlIdx === i) { fill = "var(--lime-soft)"; stroke = "#84CC16"; }
         else if (v !== null) { fill = "var(--lavender-soft)"; stroke = "var(--lavender)"; }
 
-        svg.appendChild(SVG.el("circle", { cx: x, cy: y, r: 21, fill: fill, stroke: stroke, "stroke-width": 2.2 }));
-        svg.appendChild(SVG.el("text", { x: x, y: y + 5, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "13", "font-weight": "800", class: "mono" }, v === null ? "·" : v));
+        var rg = SVG.el("g", v !== null ? { "data-flip-id": "cq-ring-" + i + "-" + v, "data-ghost-label": String(v) } : {});
+        rg.appendChild(SVG.el("circle", { cx: x, cy: y, r: 21, fill: fill, stroke: stroke, "stroke-width": 2.2 }));
+        rg.appendChild(SVG.el("text", { x: x, y: y + 5, "text-anchor": "middle", fill: "var(--text-main)", "font-size": "13", "font-weight": "800", class: "mono" }, v === null ? "·" : v));
+        svg.appendChild(rg);
 
         var lx = cx + Math.cos(ang) * (R + 28);
         var ly = cy + Math.sin(ang) * (R + 28) + 4;

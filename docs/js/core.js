@@ -110,12 +110,15 @@
   })();
 
   // ===========================================================================
-  // 2. Universal 60fps FLIP Motion & Particle Burst Engine
+  // 2. Universal 60fps FLIP + Appear / Pop Ghost + Camera Zoom-Pan Engine
   // ===========================================================================
   DSL.Motion = {
-    capture: function (container) {
+    capture: function (container, viewport) {
       var map = {};
       if (!container || typeof container.querySelectorAll !== "function") return map;
+      var vpRect = (viewport && typeof viewport.getBoundingClientRect === "function")
+        ? viewport.getBoundingClientRect()
+        : { left: 0, top: 0 };
       var nodes = container.querySelectorAll("[data-flip-id]");
       for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
@@ -123,27 +126,71 @@
         if (id && typeof el.getBoundingClientRect === "function") {
           var r = el.getBoundingClientRect();
           if (r.width > 0 || r.height > 0) {
-            map[id] = r;
+            var lbl = el.getAttribute("data-ghost-label") || (el.textContent || "").trim().slice(0, 6);
+            map[id] = {
+              left: r.left,
+              top: r.top,
+              width: r.width,
+              height: r.height,
+              relLeft: r.left - vpRect.left,
+              relTop: r.top - vpRect.top,
+              label: lbl
+            };
           }
         }
       }
       return map;
     },
 
-    play: function (container, prevMap) {
+    _spawnPopGhost: function (viewport, item) {
+      if (!viewport || typeof document === "undefined" || typeof viewport.appendChild !== "function") return;
+      var ghost = document.createElement("div");
+      ghost.className = "ghost-pop-chip";
+      ghost.style.left = item.relLeft.toFixed(1) + "px";
+      ghost.style.top = item.relTop.toFixed(1) + "px";
+      ghost.style.width = Math.max(32, item.width).toFixed(1) + "px";
+      ghost.style.height = Math.max(28, item.height).toFixed(1) + "px";
+      ghost.textContent = item.label || "DEL";
+      viewport.appendChild(ghost);
+
+      if (typeof ghost.animate === "function") {
+        var anim = ghost.animate([
+          { transform: "scale(1) translateY(0px) rotate(0deg)", opacity: 0.95 },
+          { transform: "scale(1.2) translateY(-14px) rotate(5deg)", opacity: 0.85, offset: 0.35 },
+          { transform: "scale(0.28) translateY(-38px) rotate(14deg)", opacity: 0 }
+        ], {
+          duration: 460,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+        });
+        anim.onfinish = function () {
+          if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        };
+      } else {
+        setTimeout(function () {
+          if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        }, 460);
+      }
+    },
+
+    play: function (container, viewport, prevMap, allowPopGhost) {
       if (!container || !prevMap || typeof container.querySelectorAll !== "function") return;
       var prevKeys = Object.keys(prevMap);
       if (!prevKeys.length) return;
 
       var nodes = container.querySelectorAll("[data-flip-id]");
+      var nextIds = {};
+      var survivedCount = 0;
+
       for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
-        if (typeof el.animate !== "function" || typeof el.getBoundingClientRect !== "function") continue;
         var id = el.getAttribute("data-flip-id");
+        nextIds[id] = true;
+        if (typeof el.animate !== "function" || typeof el.getBoundingClientRect !== "function") continue;
         var next = el.getBoundingClientRect();
         var prev = prevMap[id];
 
         if (prev) {
+          survivedCount++;
           var dx = prev.left - next.left;
           var dy = prev.top - next.top;
           if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
@@ -151,7 +198,7 @@
             var frames = isHorizSwap
               ? [
                   { transform: "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)" },
-                  { transform: "translate(" + (dx * 0.45).toFixed(1) + "px, " + (dy * 0.45 - 15).toFixed(1) + "px) scale(1.06)", offset: 0.48 },
+                  { transform: "translate(" + (dx * 0.45).toFixed(1) + "px, " + (dy * 0.45 - 15).toFixed(1) + "px) scale(1.07)", offset: 0.48 },
                   { transform: "translate(0px, 0px) scale(1)" }
                 ]
               : [
@@ -160,23 +207,36 @@
                 ];
             try {
               el.animate(frames, {
-                duration: 360,
+                duration: 380,
                 easing: "cubic-bezier(0.22, 1, 0.36, 1)"
               });
             } catch (e) {}
           }
         } else {
-          // Brand new node entering an existing scene: bouncy spring pop!
+          // Brand-new element APPEARS with spring pop-in animation!
           try {
             el.animate([
-              { opacity: 0, transform: "scale(0.62) translateY(-10px)" },
-              { opacity: 1, transform: "scale(1.08) translateY(0px)", offset: 0.68 },
-              { opacity: 1, transform: "scale(1) translateY(0px)" }
+              { opacity: 0, transform: "translateY(-20px) scale(0.45)" },
+              { opacity: 1, transform: "translateY(4px) scale(1.14)", offset: 0.65 },
+              { opacity: 1, transform: "translateY(0px) scale(1)" }
             ], {
-              duration: 380,
+              duration: 430,
               easing: "cubic-bezier(0.34, 1.56, 0.64, 1)"
             });
           } catch (e) {}
+        }
+      }
+
+      // Pop / Exit Ghost Animation for removed data elements (skip transient pointer pills)
+      if (allowPopGhost && (survivedCount > 0 || (prevKeys.length <= 8 && nodes.length < prevKeys.length))) {
+        var popBudget = 0;
+        for (var j = 0; j < prevKeys.length; j++) {
+          var oldId = prevKeys[j];
+          if (!nextIds[oldId] && oldId.indexOf("ptr-") !== 0 && oldId.indexOf("bs-") !== 0 && oldId.indexOf("slot-") !== 0) {
+            DSL.Motion._spawnPopGhost(viewport, prevMap[oldId]);
+            popBudget++;
+            if (popBudget >= 6) break;
+          }
         }
       }
     },
@@ -213,6 +273,76 @@
             setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
           }
         })(i);
+      }
+    }
+  };
+
+  // ===========================================================================
+  // 2B. Cinema Camera Controller ("放缩 + 视角居中平移")
+  // ===========================================================================
+  DSL.Camera = {
+    computeTransform: function (vpRect, rigRect, targetRect, curScale, targetScale) {
+      var vw = vpRect.width || 600;
+      var vh = vpRect.height || 300;
+      var rw = rigRect.width ? (rigRect.width / (curScale || 1)) : vw;
+      var rh = rigRect.height ? (rigRect.height / (curScale || 1)) : vh;
+
+      var localX = (targetRect.left + targetRect.width / 2 - rigRect.left) / (curScale || 1);
+      var localY = (targetRect.top + targetRect.height / 2 - rigRect.top) / (curScale || 1);
+
+      var tx = vw / 2 - localX * targetScale;
+      var ty = vh / 2 - localY * targetScale;
+
+      var minTx = Math.min(-18, vw - rw * targetScale - 18);
+      var maxTx = Math.max(18, (vw - rw * targetScale) * 0.5 + 48);
+      var minTy = Math.min(-14, vh - rh * targetScale - 14);
+      var maxTy = Math.max(14, (vh - rh * targetScale) * 0.5 + 36);
+
+      tx = Math.max(minTx, Math.min(maxTx, tx));
+      ty = Math.max(minTy, Math.min(maxTy, ty));
+      return { tx: tx, ty: ty, scale: targetScale };
+    },
+
+    focusStep: function (player, step, idx, total, allowZoom) {
+      var rig = player.elCanvas;
+      var vp = player.elViewport;
+      if (!rig || !vp || !rig.style) return;
+
+      var resetWide = !player.camEnabled || player.disableAutoZoom || !allowZoom ||
+        (idx === 0 && !step.isBug && total > 1) ||
+        (idx === total - 1 && total > 1 && !step.isBug);
+
+      var target = null;
+      if (!resetWide && typeof rig.querySelector === "function") {
+        var selectors = [".focus-rose", ".svg-node-halo", ".focus-lime", ".pivot-lime", ".focus-amber", ".mat-cell.hl"];
+        for (var s = 0; s < selectors.length; s++) {
+          target = rig.querySelector(selectors[s]);
+          if (target) break;
+        }
+      }
+
+      if (resetWide || !target || typeof vp.getBoundingClientRect !== "function" || typeof target.getBoundingClientRect !== "function") {
+        player.camState = { tx: 0, ty: 0, scale: 1 };
+        rig.style.transform = "translate(0px, 0px) scale(1)";
+        if (player.elCamBtn) {
+          player.elCamBtn.textContent = player.camEnabled ? "🎥 运镜: 全景" : "🎥 运镜: 关";
+          player.elCamBtn.classList.toggle("active", player.camEnabled);
+        }
+        return;
+      }
+
+      var vpRect = vp.getBoundingClientRect();
+      var rigRect = rig.getBoundingClientRect();
+      var tRect = target.getBoundingClientRect();
+      if (!vpRect.width || !rigRect.width || (!tRect.width && !tRect.height)) return;
+
+      var desiredScale = step.isBug ? 1.24 : 1.15;
+      var nextCam = DSL.Camera.computeTransform(vpRect, rigRect, tRect, player.camState.scale || 1, desiredScale);
+      player.camState = nextCam;
+      rig.style.transform = "translate(" + nextCam.tx.toFixed(1) + "px, " + nextCam.ty.toFixed(1) + "px) scale(" + nextCam.scale + ")";
+      if (player.elCamBtn) {
+        player.elCamBtn.textContent = "🎥 " + nextCam.scale.toFixed(2) + "×";
+        player.elCamBtn.classList.add("active");
       }
     }
   };
@@ -322,6 +452,9 @@
     this.speed = 1;
     this.timer = null;
     this.skeletonMode = false;
+    this.camEnabled = true;
+    this.disableAutoZoom = false;
+    this.camState = { tx: 0, ty: 0, scale: 1 };
 
     if (DSL.activePlayer && DSL.activePlayer !== this) {
       DSL.activePlayer.destroy();
@@ -344,7 +477,10 @@
             '<span class="step-fraction-pill" id="wb-step-frac">1 / 1</span>' +
           "</div>" +
           '<div class="case-toolbar" id="wb-case-bar"></div>' +
-          '<div class="dot-canvas" id="wb-canvas"></div>' +
+          '<div class="dot-canvas" id="wb-canvas">' +
+            '<button type="button" class="camera-hud-btn active" id="wb-cam-btn" title="切换演进时的智能放缩+居中平移运镜">🎥 运镜: 全景</button>' +
+            '<div class="stage-camera-rig" id="wb-rig"></div>' +
+          "</div>" +
           '<div class="live-telemetry-strip">' +
             '<div class="state-chips" id="wb-vars"></div>' +
             '<div id="wb-heap-box"></div>' +
@@ -396,7 +532,9 @@
       "</div>";
 
     self.elVizCard = self.mount.querySelector("#wb-viz-card");
-    self.elCanvas = self.mount.querySelector("#wb-canvas");
+    self.elViewport = self.mount.querySelector("#wb-canvas");
+    self.elCanvas = self.mount.querySelector("#wb-rig");
+    self.elCamBtn = self.mount.querySelector("#wb-cam-btn");
     self.elCaseBar = self.mount.querySelector("#wb-case-bar");
     self.elFrac = self.mount.querySelector("#wb-step-frac");
     self.elVars = self.mount.querySelector("#wb-vars");
@@ -412,18 +550,33 @@
     self.btnReset = self.mount.querySelector("#wb-reset");
     self.selSpeed = self.mount.querySelector("#wb-speed");
 
-    // Mouse-tracking soft spotlight on dot-canvas
-    if (self.elCanvas && self.elCanvas.addEventListener) {
-      self.elCanvas.addEventListener("pointermove", function (e) {
-        if (typeof self.elCanvas.getBoundingClientRect !== "function") return;
-        var r = self.elCanvas.getBoundingClientRect();
+    // Mouse-tracking soft spotlight on dot-canvas viewport
+    if (self.elViewport && self.elViewport.addEventListener) {
+      self.elViewport.addEventListener("pointermove", function (e) {
+        if (typeof self.elViewport.getBoundingClientRect !== "function") return;
+        var r = self.elViewport.getBoundingClientRect();
         if (!r.width || !r.height) return;
         var x = Math.round(((e.clientX - r.left) / r.width) * 100);
         var y = Math.round(((e.clientY - r.top) / r.height) * 100);
-        if (self.elCanvas.style && self.elCanvas.style.setProperty) {
-          self.elCanvas.style.setProperty("--mx", x + "%");
-          self.elCanvas.style.setProperty("--my", y + "%");
+        if (self.elViewport.style && self.elViewport.style.setProperty) {
+          self.elViewport.style.setProperty("--mx", x + "%");
+          self.elViewport.style.setProperty("--my", y + "%");
         }
+      });
+    }
+
+    if (self.elCamBtn && self.elCamBtn.addEventListener) {
+      self.elCamBtn.addEventListener("click", function () {
+        self.camEnabled = !self.camEnabled;
+        DSL.Audio.pop();
+        DSL.Camera.focusStep(self, self.steps[self.idx] || {}, self.idx, self.steps.length, self.camEnabled);
+        DSL.emit("topAction", {
+          tag: self.camEnabled ? "🎥 智能运镜已开启" : "🎥 锁定全景视角",
+          mood: "guide",
+          html: self.camEnabled
+            ? "开启<strong>「放缩 + 视角居中平移」</strong>镜头！每步重点操作和 💥 报错位置都会自动推进特写，结束时平滑拉回全景~"
+            : "已锁定 <code>1.00×</code> 全景固定视角。"
+        });
       });
     }
 
@@ -594,12 +747,14 @@
         (i === self.idx ? (step.isBug ? " bug-step current" : " current") : "");
     });
 
-    // Capture FLIP boxes before re-rendering canvas, then animate smoothly!
-    var flipBefore = DSL.Motion.capture(this.elCanvas);
+    // Capture FLIP boxes & old positions before re-rendering canvas
+    var isInitRender = source === "init";
+    var flipBefore = isInitRender ? {} : DSL.Motion.capture(this.elCanvas, this.elViewport);
     if (typeof this.renderCanvas === "function") {
       this.renderCanvas(step.state || {}, step, this);
     }
-    DSL.Motion.play(this.elCanvas, flipBefore);
+    DSL.Motion.play(this.elCanvas, this.elViewport, flipBefore, !isInitRender);
+    DSL.Camera.focusStep(this, step, this.idx, total, !isInitRender || Boolean(step.isBug));
 
     // Live State Chips
     var vars = step.vars || {};

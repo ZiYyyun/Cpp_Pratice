@@ -190,8 +190,9 @@
         st.arr.forEach(function (ch, idx) {
           var slot = document.createElement("div");
           slot.className = "arr-slot";
+          var flipAttr = (ch && ch !== "·") ? (' data-flip-id="str-ch-' + idx + '" data-ghost-label="' + esc(ch) + '"') : "";
           slot.innerHTML =
-            '<div class="slot-box ' + (st.tones[idx] || "") + '" style="width:50px;height:48px;font-size:15px;">' + esc(ch) + "</div>" +
+            '<div class="slot-box ' + (st.tones[idx] || "") + '" style="width:50px;height:48px;font-size:15px;"' + flipAttr + ">" + esc(ch) + "</div>" +
             '<div class="slot-idx">[' + idx + "]</div>";
           strip.appendChild(slot);
         });
@@ -654,9 +655,14 @@
         g2.style.gridTemplateColumns = "repeat(2, 46px)";
         for (var nr = 0; nr < 3; nr++) {
           for (var nc = 0; nc < 2; nc++) {
+            var dVal = st.dst[nr * 2 + nc];
             var c2 = document.createElement("div");
             c2.className = "mat-cell" + (nr === st.ac && nc === st.ar ? " hl" : "");
-            c2.innerHTML = "<span>" + st.dst[nr * 2 + nc] + '</span><span style="font-size:8.5px;color:var(--text-muted)">(' + nr + "," + nc + ")</span>";
+            if (dVal !== "·") {
+              c2.setAttribute("data-flip-id", "tr-cell-" + nr + "-" + nc);
+              c2.setAttribute("data-ghost-label", String(dVal));
+            }
+            c2.innerHTML = "<span>" + dVal + '</span><span style="font-size:8.5px;color:var(--text-muted)">(' + nr + "," + nc + ")</span>";
             g2.appendChild(c2);
           }
         }

@@ -231,6 +231,26 @@
     var typeTimer = null;
     var fullHtmlTarget = "";
 
+    function wrapBouncyHtml(html, stepMs) {
+      var tokens = String(html || "").match(/<[^>]+>|&[a-zA-Z0-9#]+;|[\s\S]/g) || [];
+      var ms = stepMs || 13;
+      var charIdx = 0;
+      var out = "";
+      for (var i = 0; i < tokens.length; i++) {
+        var tk = tokens[i];
+        if (tk.charAt(0) === "<") {
+          out += tk;
+        } else if (tk === " " || tk === "\t" || tk === "\n") {
+          out += tk;
+        } else {
+          var delay = Math.min(charIdx, 52) * ms;
+          charIdx++;
+          out += '<span class="cp-char" style="--cd:' + delay + 'ms">' + tk + "</span>";
+        }
+      }
+      return out;
+    }
+
     function init() {
       var root = typeof document !== "undefined" && document.getElementById("companion-root");
       if (!root) return;
@@ -240,7 +260,7 @@
           '<div class="cp-topbar" id="cp-drag-bar" title="按住可任意拖动对话框位置">' +
             '<div class="cp-agent-id">' +
               '<span class="cp-live-dot"></span>' +
-              '<span>PTR-01 · 指针精灵</span>' +
+              '<span id="cp-brand-title">' + wrapBouncyHtml("PTR-01 · 指针精灵", 22) + "</span>" +
               '<span class="cp-context-tag" id="cp-tag">实时导览</span>' +
             "</div>" +
             '<div class="cp-win-btns">' +
@@ -253,7 +273,7 @@
               buildAvatarSVG() +
             "</div>" +
             '<div class="cp-content-col">' +
-              '<div class="cp-speech" id="cp-speech">正在连接硅基内存总线...</div>' +
+              '<div class="cp-speech" id="cp-speech">' + wrapBouncyHtml("正在连接硅基内存总线...", 20) + "</div>" +
             "</div>" +
           "</div>" +
           '<div class="cp-footer">' +
@@ -341,7 +361,7 @@
       }
     }
 
-    // Token-aware smooth typewriter (never splits HTML tags like <code>...</code>!)
+    // Bouncy Staggered Character Fade-In Reveal (HTML-tag aware)
     function say(opts) {
       if (!speechEl || !podEl) return;
       var tag = opts.tag || "核心讲解";
@@ -352,35 +372,11 @@
       setMood(mood);
 
       clearInterval(typeTimer);
+      typeTimer = null;
       fullHtmlTarget = html;
 
-      // Tokenize into HTML tags vs individual visible characters
-      var tokens = html.match(/<[^>]+>|&[a-zA-Z0-9#]+;|[\s\S]/g) || [];
-      if (tokens.length <= 4 || typeof document === "undefined") {
-        speechEl.innerHTML = html;
-        return;
-      }
-
-      speechEl.classList.remove("pop-text");
-      void speechEl.offsetWidth;
-      speechEl.classList.add("pop-text");
-
-      var idx = 0;
-      var buf = "";
-      // Fast, snappy streaming (3~4 tokens per 14ms tick so it finishes in ~0.35s!)
-      typeTimer = setInterval(function () {
-        var batch = 0;
-        while (idx < tokens.length && batch < 4) {
-          var tk = tokens[idx++];
-          buf += tk;
-          if (tk.charAt(0) !== "<") batch++;
-        }
-        speechEl.innerHTML = buf;
-        if (idx >= tokens.length) {
-          clearInterval(typeTimer);
-          typeTimer = null;
-        }
-      }, 14);
+      speechEl.classList.remove("instant-reveal");
+      speechEl.innerHTML = wrapBouncyHtml(html, 13);
     }
 
     function _bindControls() {
@@ -391,11 +387,7 @@
 
       if (speechEl && speechEl.addEventListener) {
         speechEl.addEventListener("click", function () {
-          if (typeTimer) {
-            clearInterval(typeTimer);
-            typeTimer = null;
-            speechEl.innerHTML = fullHtmlTarget;
-          }
+          speechEl.classList.add("instant-reveal");
         });
       }
 
@@ -795,7 +787,8 @@
 
     return {
       init: init,
-      say: say
+      say: say,
+      wrapBouncyHtml: wrapBouncyHtml
     };
   })();
 })(window);
