@@ -1,0 +1,707 @@
+(function (global) {
+  "use strict";
+
+  var DSL = global.DSL || (global.DSL = {});
+  DSL.MODULES = DSL.MODULES || [];
+  DSL.CHAPTERS = DSL.CHAPTERS || [];
+  DSL.LABS = DSL.LABS || {};
+
+  function esc(s) {
+    return String(s === undefined || s === null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  DSL.esc = esc;
+
+  function clone(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+  DSL.clone = clone;
+
+  // ===========================================================================
+  // 0. Global Semantic Event Bus (Drives Floating Companion & Telemetry)
+  // ===========================================================================
+  var listeners = {};
+  DSL.on = function (event, fn) {
+    (listeners[event] || (listeners[event] = [])).push(fn);
+  };
+  DSL.emit = function (event, payload) {
+    var arr = listeners[event];
+    if (!arr) return;
+    for (var i = 0; i < arr.length; i++) {
+      try { arr[i](payload || {}); } catch (e) {}
+    }
+  };
+
+  // ===========================================================================
+  // 1. Procedural Web Audio Tactile Synth (Zero external assets)
+  // ===========================================================================
+  DSL.Audio = (function () {
+    var ctx = null;
+    var enabled = true;
+    try {
+      var saved = localStorage.getItem("dsl_audio");
+      if (saved === "0") enabled = false;
+    } catch (e) {}
+
+    function ensureCtx() {
+      if (!enabled) return null;
+      var AC = global.AudioContext || global.webkitAudioContext;
+      if (!AC) return null;
+      if (!ctx) {
+        try { ctx = new AC(); } catch (e) { return null; }
+      }
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume().catch(function () {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, dur, type, vol, delay) {
+      var c = ensureCtx();
+      if (!c) return;
+      try {
+        var now = c.currentTime + (delay || 0);
+        var osc = c.createOscillator();
+        var gain = c.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol || 0.042, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + (dur || 0.09));
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + (dur || 0.09) + 0.015);
+      } catch (e) {}
+    }
+
+    return {
+      isEnabled: function () { return enabled; },
+      toggle: function () {
+        enabled = !enabled;
+        try { localStorage.setItem("dsl_audio", enabled ? "1" : "0"); } catch (e) {}
+        if (enabled) tone(587.33, 0.08, "triangle", 0.05);
+        return enabled;
+      },
+      step: function (idx) {
+        var scale = [392, 440, 493.88, 523.25, 587.33, 659.25, 783.99];
+        tone(scale[(idx || 0) % scale.length], 0.075, "triangle", 0.036);
+      },
+      pop: function () {
+        tone(660, 0.055, "sine", 0.028);
+      },
+      bug: function () {
+        tone(220, 0.14, "sawtooth", 0.045, 0);
+        tone(185, 0.18, "sawtooth", 0.045, 0.09);
+      },
+      success: function () {
+        tone(523.25, 0.1, "triangle", 0.05, 0);
+        tone(659.25, 0.11, "triangle", 0.05, 0.07);
+        tone(783.99, 0.16, "sine", 0.055, 0.14);
+      },
+      wrong: function () {
+        tone(246.94, 0.12, "triangle", 0.04, 0);
+      }
+    };
+  })();
+
+  // ===========================================================================
+  // 2. Universal 60fps FLIP Motion & Particle Burst Engine
+  // ===========================================================================
+  DSL.Motion = {
+    capture: function (container) {
+      var map = {};
+      if (!container || typeof container.querySelectorAll !== "function") return map;
+      var nodes = container.querySelectorAll("[data-flip-id]");
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        var id = el.getAttribute("data-flip-id");
+        if (id && typeof el.getBoundingClientRect === "function") {
+          var r = el.getBoundingClientRect();
+          if (r.width > 0 || r.height > 0) {
+            map[id] = r;
+          }
+        }
+      }
+      return map;
+    },
+
+    play: function (container, prevMap) {
+      if (!container || !prevMap || typeof container.querySelectorAll !== "function") return;
+      var prevKeys = Object.keys(prevMap);
+      if (!prevKeys.length) return;
+
+      var nodes = container.querySelectorAll("[data-flip-id]");
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (typeof el.animate !== "function" || typeof el.getBoundingClientRect !== "function") continue;
+        var id = el.getAttribute("data-flip-id");
+        var next = el.getBoundingClientRect();
+        var prev = prevMap[id];
+
+        if (prev) {
+          var dx = prev.left - next.left;
+          var dy = prev.top - next.top;
+          if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
+            var isHorizSwap = Math.abs(dx) > 26 && Math.abs(dy) < 16 && id.indexOf("rail") < 0;
+            var frames = isHorizSwap
+              ? [
+                  { transform: "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)" },
+                  { transform: "translate(" + (dx * 0.45).toFixed(1) + "px, " + (dy * 0.45 - 15).toFixed(1) + "px) scale(1.06)", offset: 0.48 },
+                  { transform: "translate(0px, 0px) scale(1)" }
+                ]
+              : [
+                  { transform: "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)" },
+                  { transform: "translate(0px, 0px)" }
+                ];
+            try {
+              el.animate(frames, {
+                duration: 360,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+              });
+            } catch (e) {}
+          }
+        } else {
+          // Brand new node entering an existing scene: bouncy spring pop!
+          try {
+            el.animate([
+              { opacity: 0, transform: "scale(0.62) translateY(-10px)" },
+              { opacity: 1, transform: "scale(1.08) translateY(0px)", offset: 0.68 },
+              { opacity: 1, transform: "scale(1) translateY(0px)" }
+            ], {
+              duration: 380,
+              easing: "cubic-bezier(0.34, 1.56, 0.64, 1)"
+            });
+          } catch (e) {}
+        }
+      }
+    },
+
+    burst: function (x, y) {
+      var layer = typeof document !== "undefined" && document.getElementById("fx-layer");
+      if (!layer || typeof layer.appendChild !== "function") return;
+      var cx = x || (global.innerWidth ? global.innerWidth * 0.5 : 500);
+      var cy = y || (global.innerHeight ? global.innerHeight * 0.55 : 400);
+      var colors = ["#BEF264", "#84CC16", "#6D5CE7", "#A599FF", "#34D399", "#FBBF24"];
+
+      for (var i = 0; i < 24; i++) {
+        (function (idx) {
+          var sp = document.createElement("div");
+          sp.className = "fx-spark";
+          sp.style.left = cx + "px";
+          sp.style.top = cy + "px";
+          sp.style.background = colors[idx % colors.length];
+          sp.style.borderRadius = idx % 2 === 0 ? "50%" : "2px";
+          layer.appendChild(sp);
+
+          var angle = (Math.PI * 2 * idx) / 24 + (Math.random() - 0.5) * 0.3;
+          var dist = 48 + Math.random() * 88;
+          var tx = Math.cos(angle) * dist;
+          var ty = Math.sin(angle) * dist - 22;
+
+          if (typeof sp.animate === "function") {
+            var anim = sp.animate([
+              { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1 },
+              { transform: "translate(" + tx.toFixed(1) + "px, " + (ty + 34).toFixed(1) + "px) scale(0.2) rotate(220deg)", opacity: 0 }
+            ], { duration: 680 + Math.random() * 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+            anim.onfinish = function () { if (sp.parentNode) sp.parentNode.removeChild(sp); };
+          } else {
+            setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
+          }
+        })(i);
+      }
+    }
+  };
+
+  // ===========================================================================
+  // 3. Single-Pass C++11 Syntax Highlighter
+  // ===========================================================================
+  var CPP_KW = new Set([
+    "if", "else", "for", "while", "do", "return", "break", "continue",
+    "struct", "class", "public", "private", "protected", "new", "delete",
+    "nullptr", "true", "false", "const", "auto", "throw", "try", "catch",
+    "sizeof", "template", "typename", "using", "namespace", "operator", "this"
+  ]);
+  var CPP_TY = new Set([
+    "int", "void", "bool", "char", "size_t", "double", "float", "string",
+    "std", "vector", "queue", "stack", "cout", "endl", "out_of_range",
+    "invalid_argument", "logic_error", "runtime_error", "Node", "TreeNode",
+    "GNode", "MyArray", "List", "Stack", "Queue", "Circular_Queue",
+    "MyString", "Matrix", "GeneralizedList", "BinaryTree", "SearchTree",
+    "MinHeap", "Graph", "HashTable"
+  ]);
+
+  var CPP_TOKEN_RE = /(\/\/\s*TODO:.*$)|(\/\/.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(0x[0-9A-Fa-f]+|\d+)\b|\b([A-Za-z_][A-Za-z0-9_]*)\b(?=\s*\()|\b([A-Za-z_][A-Za-z0-9_]*)\b/gm;
+
+  DSL.Syntax = {
+    highlightLine: function (line) {
+      var re = new RegExp(CPP_TOKEN_RE.source, "g");
+      var out = "";
+      var last = 0;
+      var m;
+      while ((m = re.exec(line)) !== null) {
+        if (m.index > last) out += esc(line.slice(last, m.index));
+        var tok = m[0];
+        if (m[1] !== undefined) out += '<span class="tk-td">' + esc(tok) + "</span>";
+        else if (m[2] !== undefined) out += '<span class="tk-cm">' + esc(tok) + "</span>";
+        else if (m[3] !== undefined) out += '<span class="tk-st">' + esc(tok) + "</span>";
+        else if (m[4] !== undefined) out += '<span class="tk-nu">' + esc(tok) + "</span>";
+        else if (m[5] !== undefined) {
+          if (CPP_KW.has(tok)) out += '<span class="tk-kw">' + esc(tok) + "</span>";
+          else if (CPP_TY.has(tok)) out += '<span class="tk-ty">' + esc(tok) + "</span>";
+          else out += '<span class="tk-fn">' + esc(tok) + "</span>";
+        } else if (m[6] !== undefined) {
+          if (CPP_KW.has(tok)) out += '<span class="tk-kw">' + esc(tok) + "</span>";
+          else if (CPP_TY.has(tok)) out += '<span class="tk-ty">' + esc(tok) + "</span>";
+          else out += esc(tok);
+        } else out += esc(tok);
+        last = re.lastIndex;
+      }
+      if (last < line.length) out += esc(line.slice(last));
+      return out;
+    },
+    highlightLines: function (lines) {
+      return (lines || []).map(DSL.Syntax.highlightLine);
+    }
+  };
+
+  // ===========================================================================
+  // 4. SVG Helper Kit
+  // ===========================================================================
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  DSL.SVG = {
+    el: function (tag, attrs, text) {
+      var n = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        Object.keys(attrs).forEach(function (k) {
+          if (attrs[k] !== undefined && attrs[k] !== null) {
+            n.setAttribute(k, String(attrs[k]));
+          }
+        });
+      }
+      if (text !== undefined && text !== null) n.textContent = String(text);
+      return n;
+    },
+    defs: function () {
+      var d = DSL.SVG.el("defs");
+      var markers = [
+        ["arr-lav", "#6D5CE7"],
+        ["arr-lime", "#84CC16"],
+        ["arr-rose", "#E11D48"],
+        ["arr-muted", "#94A3B8"],
+        ["arr-amber", "#D97706"]
+      ];
+      markers.forEach(function (pair) {
+        var mk = DSL.SVG.el("marker", {
+          id: pair[0], viewBox: "0 0 10 10", refX: "8.5", refY: "5",
+          markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse"
+        });
+        mk.appendChild(DSL.SVG.el("path", { d: "M 0 1.5 L 9 5 L 0 8.5 z", fill: pair[1] }));
+        d.appendChild(mk);
+      });
+      return d;
+    }
+  };
+
+  // ===========================================================================
+  // 5. Unified Workbench & Step-Code-Heap-FLIP-Companion Player
+  // ===========================================================================
+  DSL.activePlayer = null;
+
+  function Player(opts) {
+    this.sublab = opts.sublab;
+    this.mount = opts.mount;
+    this.renderCanvas = opts.renderCanvas;
+    this.steps = [];
+    this.idx = 0;
+    this.playing = false;
+    this.speed = 1;
+    this.timer = null;
+    this.skeletonMode = false;
+
+    if (DSL.activePlayer && DSL.activePlayer !== this) {
+      DSL.activePlayer.destroy();
+    }
+    DSL.activePlayer = this;
+
+    this._buildDOM(opts);
+  }
+
+  Player.prototype._buildDOM = function (opts) {
+    var self = this;
+    var sl = self.sublab;
+    var hasSkeleton = Array.isArray(sl.skeletonCode) && sl.skeletonCode.length > 0;
+
+    self.mount.innerHTML =
+      '<div class="lab-workbench">' +
+        '<div class="viz-card" id="wb-viz-card">' +
+          '<div class="viz-card-head">' +
+            '<span class="viz-card-title" id="wb-stage-title">' + esc(sl.stageTitle || sl.title) + "</span>" +
+            '<span class="step-fraction-pill" id="wb-step-frac">1 / 1</span>' +
+          "</div>" +
+          '<div class="case-toolbar" id="wb-case-bar"></div>' +
+          '<div class="dot-canvas" id="wb-canvas"></div>' +
+          '<div class="live-telemetry-strip">' +
+            '<div class="state-chips" id="wb-vars"></div>' +
+            '<div id="wb-heap-box"></div>' +
+          "</div>" +
+          '<div class="viz-controls">' +
+            '<div class="ctrl-row">' +
+              '<div class="ctrl-btns">' +
+                '<button type="button" class="c-btn" id="wb-prev" title="上一步 (←)">← 上一步</button>' +
+                '<button type="button" class="c-btn play-primary" id="wb-play" title="播放 / 暂停 (Space)">▶ 播放</button>' +
+                '<button type="button" class="c-btn" id="wb-next" title="下一步 (→)">下一步 →</button>' +
+                '<button type="button" class="c-btn" id="wb-reset" title="回到开头">↺</button>' +
+              "</div>" +
+              '<select class="speed-select" id="wb-speed" aria-label="播放倍速">' +
+                '<option value="0.7">0.7×</option>' +
+                '<option value="1" selected>1.0×</option>' +
+                '<option value="1.5">1.5×</option>' +
+                '<option value="2">2.0×</option>' +
+              "</select>" +
+            "</div>" +
+            '<div class="seg-progress" id="wb-segs" role="group" aria-label="跳转到指定步骤"></div>' +
+          "</div>" +
+        "</div>" +
+
+        '<div class="cpp-card">' +
+          '<div class="cpp-card-top">' +
+            '<div>' +
+              '<span class="cpp-source-tag">' + esc(sl.badgeType || "仓库原码 · C++11") + "</span>" +
+              '<span class="cpp-fn-name">' + esc(sl.funcName || sl.title) + "</span>" +
+            "</div>" +
+            '<div class="cpp-actions">' +
+              (hasSkeleton ? '<button type="button" class="cpp-mini-btn" id="wb-skel-btn" title="切换完整实现与 // TODO 练习骨架">练习骨架</button>' : "") +
+              '<button type="button" class="cpp-mini-btn" id="wb-copy-btn">复制代码</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="cpp-file-bar">' +
+            '<span>' + esc(sl.fileName || "Demo.cpp") + "</span>" +
+            '<span id="wb-mode-hint">' + (hasSkeleton ? "完整可执行实现" : "C++11 标准实现") + "</span>" +
+          "</div>" +
+          '<div class="cpp-code-scroll" id="wb-code"></div>' +
+        "</div>" +
+      "</div>" +
+
+      '<div class="step-callout-bar" id="wb-callout">' +
+        '<div class="callout-arrow">↳</div>' +
+        '<div class="callout-body">' +
+          '<div class="callout-headline" id="wb-callout-head">准备就绪</div>' +
+          '<div class="callout-detail" id="wb-callout-body">点击播放或单步按钮观察数据结构的每一步状态演化。</div>' +
+        "</div>" +
+      "</div>";
+
+    self.elVizCard = self.mount.querySelector("#wb-viz-card");
+    self.elCanvas = self.mount.querySelector("#wb-canvas");
+    self.elCaseBar = self.mount.querySelector("#wb-case-bar");
+    self.elFrac = self.mount.querySelector("#wb-step-frac");
+    self.elVars = self.mount.querySelector("#wb-vars");
+    self.elHeap = self.mount.querySelector("#wb-heap-box");
+    self.elSegs = self.mount.querySelector("#wb-segs");
+    self.elCode = self.mount.querySelector("#wb-code");
+    self.elCallout = self.mount.querySelector("#wb-callout");
+    self.elCalloutHead = self.mount.querySelector("#wb-callout-head");
+    self.elCalloutBody = self.mount.querySelector("#wb-callout-body");
+    self.btnPrev = self.mount.querySelector("#wb-prev");
+    self.btnPlay = self.mount.querySelector("#wb-play");
+    self.btnNext = self.mount.querySelector("#wb-next");
+    self.btnReset = self.mount.querySelector("#wb-reset");
+    self.selSpeed = self.mount.querySelector("#wb-speed");
+
+    // Mouse-tracking soft spotlight on dot-canvas
+    if (self.elCanvas && self.elCanvas.addEventListener) {
+      self.elCanvas.addEventListener("pointermove", function (e) {
+        if (typeof self.elCanvas.getBoundingClientRect !== "function") return;
+        var r = self.elCanvas.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        var x = Math.round(((e.clientX - r.left) / r.width) * 100);
+        var y = Math.round(((e.clientY - r.top) / r.height) * 100);
+        if (self.elCanvas.style && self.elCanvas.style.setProperty) {
+          self.elCanvas.style.setProperty("--mx", x + "%");
+          self.elCanvas.style.setProperty("--my", y + "%");
+        }
+      });
+    }
+
+    self.btnPrev.addEventListener("click", function () { self.pause(); self.goTo(self.idx - 1, true, "prev"); });
+    self.btnNext.addEventListener("click", function () { self.pause(); self.goTo(self.idx + 1, true, "next"); });
+    self.btnReset.addEventListener("click", function () { self.pause(); self.goTo(0, true, "reset"); });
+    self.btnPlay.addEventListener("click", function () { self.togglePlay(); });
+    self.selSpeed.addEventListener("change", function () {
+      self.speed = Number(this.value) || 1;
+      if (self.playing) self.play();
+      DSL.emit("speedChange", { speed: self.speed, sublab: sl });
+    });
+
+    var skelBtn = self.mount.querySelector("#wb-skel-btn");
+    var modeHint = self.mount.querySelector("#wb-mode-hint");
+    if (skelBtn) {
+      skelBtn.addEventListener("click", function () {
+        self.skeletonMode = !self.skeletonMode;
+        skelBtn.classList.toggle("active", self.skeletonMode);
+        skelBtn.textContent = self.skeletonMode ? "显示答案" : "练习骨架";
+        if (modeHint) modeHint.textContent = self.skeletonMode ? "待实现 · 练习骨架 (TODO)" : "完整可执行实现";
+        self._renderCodeLines();
+        self._highlightActiveLine();
+        DSL.emit("skeletonToggle", { skeletonMode: self.skeletonMode, sublab: sl });
+      });
+    }
+
+    var copyBtn = self.mount.querySelector("#wb-copy-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var lines = (self.skeletonMode && sl.skeletonCode) ? sl.skeletonCode : sl.code;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText((lines || []).join("\n")).then(function () {
+            copyBtn.textContent = "已复制 ✓";
+            setTimeout(function () { copyBtn.textContent = "复制代码"; }, 1200);
+          }).catch(function () {});
+        }
+        DSL.emit("copyCode", { sublab: sl, skeletonMode: self.skeletonMode });
+      });
+    }
+
+    if (typeof opts.setupToolbar === "function") {
+      opts.setupToolbar(self.elCaseBar, self);
+    }
+
+    // Delegated listener on case toolbar buttons to inform Companion
+    if (self.elCaseBar && self.elCaseBar.addEventListener) {
+      self.elCaseBar.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+        if (!btn) return;
+        setTimeout(function () {
+          var step = self.steps[self.idx];
+          DSL.emit("toolbarAction", {
+            label: (btn.textContent || "").trim(),
+            isBugBtn: btn.classList && btn.classList.contains("bug-btn"),
+            step: step,
+            sublab: sl
+          });
+        }, 0);
+      });
+    }
+
+    self._renderCodeLines();
+  };
+
+  Player.prototype._renderCodeLines = function () {
+    var sl = this.sublab;
+    var lines = (this.skeletonMode && sl.skeletonCode && sl.skeletonCode.length) ? sl.skeletonCode : (sl.code || []);
+    var htmlLines = DSL.Syntax.highlightLines(lines);
+    this.elCode.innerHTML = htmlLines.map(function (h, i) {
+      return '<div class="cpp-line" data-ln="' + (i + 1) + '">' +
+        '<span class="cpp-ln">' + (i + 1) + "</span>" +
+        '<span class="cpp-txt">' + (h || " ") + "</span>" +
+      "</div>";
+    }).join("");
+  };
+
+  Player.prototype.setSteps = function (steps, autoPlay) {
+    this.pause();
+    this.steps = Array.isArray(steps) && steps.length ? steps : [{
+      line: 1, title: "就绪", detail: "暂无步骤", vars: {}, state: {}
+    }];
+    this.idx = 0;
+    this._renderSegs();
+    this._renderCurrent(false, "init");
+    if (autoPlay && this.steps.length > 1) {
+      this.play();
+    }
+  };
+
+  Player.prototype._renderSegs = function () {
+    var self = this;
+    self.elSegs.innerHTML = self.steps.map(function (st, i) {
+      return '<button type="button" class="seg-tick" data-i="' + i + '" title="跳到第 ' + (i + 1) + ' 步"></button>';
+    }).join("");
+    self.elSegs.querySelectorAll(".seg-tick").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        self.pause();
+        self.goTo(Number(btn.getAttribute("data-i")), true, "seek");
+      });
+    });
+  };
+
+  Player.prototype._highlightActiveLine = function () {
+    var step = this.steps[this.idx];
+    if (!step) return;
+    var targetLine = this.skeletonMode && step.skelLine ? step.skelLine : (step.line || 1);
+    var rows = this.elCode.querySelectorAll(".cpp-line");
+    var maxLine = rows.length;
+    if (targetLine > maxLine) targetLine = maxLine;
+
+    // Remove previous inline runtime pills
+    if (typeof this.elCode.querySelectorAll === "function") {
+      var oldPills = this.elCode.querySelectorAll(".inline-exec-pill");
+      for (var p = 0; p < oldPills.length; p++) {
+        if (oldPills[p].parentNode) oldPills[p].parentNode.removeChild(oldPills[p]);
+      }
+    }
+
+    var vars = step.vars || {};
+    var vPairs = Object.keys(vars).slice(0, 2).map(function (k) { return k + "=" + vars[k]; });
+    var activeRow = null;
+    rows.forEach(function (r) {
+      var on = Number(r.getAttribute("data-ln")) === targetLine;
+      r.classList.toggle("active", on);
+      if (on) activeRow = r;
+    });
+
+    if (activeRow) {
+      if (vPairs.length && typeof activeRow.appendChild === "function") {
+        var pill = document.createElement("span");
+        pill.className = "inline-exec-pill" + (step.isBug ? " bug-pill" : "");
+        pill.textContent = (step.isBug ? "💥 " : "⚡ ") + vPairs.join(", ");
+        activeRow.appendChild(pill);
+      }
+      if (typeof activeRow.scrollIntoView === "function") {
+        activeRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+  };
+
+  Player.prototype._renderCurrent = function (withSound, source) {
+    var total = this.steps.length;
+    var step = this.steps[this.idx];
+    if (!step) return;
+
+    this.elFrac.textContent = (this.idx + 1) + " / " + total;
+    this.btnPrev.disabled = this.idx <= 0;
+    this.btnNext.disabled = this.idx >= total - 1;
+
+    if (this.playing) {
+      this.btnPlay.textContent = "⏸ 暂停";
+    } else if (this.idx >= total - 1 && total > 1) {
+      this.btnPlay.textContent = "↻ 重播";
+    } else {
+      this.btnPlay.textContent = "▶ 播放";
+    }
+
+    if (this.elVizCard && this.elVizCard.classList) {
+      this.elVizCard.classList.toggle("bug-alert-card", Boolean(step.isBug));
+    }
+
+    var ticks = this.elSegs.querySelectorAll(".seg-tick");
+    var self = this;
+    ticks.forEach(function (t, i) {
+      t.className = "seg-tick" +
+        (i < self.idx ? " passed" : "") +
+        (i === self.idx ? (step.isBug ? " bug-step current" : " current") : "");
+    });
+
+    // Capture FLIP boxes before re-rendering canvas, then animate smoothly!
+    var flipBefore = DSL.Motion.capture(this.elCanvas);
+    if (typeof this.renderCanvas === "function") {
+      this.renderCanvas(step.state || {}, step, this);
+    }
+    DSL.Motion.play(this.elCanvas, flipBefore);
+
+    // Live State Chips
+    var vars = step.vars || {};
+    var vKeys = Object.keys(vars);
+    if (!vKeys.length) {
+      this.elVars.innerHTML = '<span class="st-chip">当前状态：就绪</span>';
+    } else {
+      this.elVars.innerHTML = vKeys.map(function (k) {
+        return '<span class="st-chip"><b>' + esc(k) + "</b> " + esc(vars[k]) + "</span>";
+      }).join("");
+    }
+
+    // Silicon Heap Radar
+    if (step.heap) {
+      var leak = step.heap.leaked > 0 || step.heap.dangling;
+      var txt = step.heap.dangling
+        ? "⚠ 悬垂野指针: " + step.heap.dangling
+        : leak
+          ? "⚠ 内存泄漏: " + step.heap.leaked + " 块孤立未 delete!"
+          : "硅基堆内存: " + step.heap.active + " 块活跃 · 0 泄漏";
+      this.elHeap.innerHTML = '<span class="heap-radar' + (leak ? " leak" : "") + '">' + esc(txt) + "</span>";
+    } else {
+      this.elHeap.innerHTML = '<span class="heap-radar">栈帧直接寻址 · 0 堆开销</span>';
+    }
+
+    // Callout
+    this.elCallout.classList.toggle("bug-callout", Boolean(step.isBug));
+    this.elCalloutHead.textContent = step.title || ("第 " + (this.idx + 1) + " 步");
+    this.elCalloutBody.textContent = step.detail || "";
+
+    this._highlightActiveLine();
+
+    if (withSound) {
+      if (step.isBug) DSL.Audio.bug();
+      else DSL.Audio.step(this.idx);
+    }
+
+    if (source && source !== "init") {
+      DSL.emit("stepChange", {
+        step: step,
+        idx: this.idx,
+        total: total,
+        source: source,
+        sublab: this.sublab
+      });
+    }
+  };
+
+  Player.prototype.goTo = function (i, withSound, source) {
+    if (!this.steps.length) return;
+    this.idx = Math.max(0, Math.min(this.steps.length - 1, i));
+    this._renderCurrent(withSound, source || "step");
+  };
+
+  Player.prototype.play = function () {
+    var self = this;
+    if (self.steps.length <= 1) return;
+    if (self.idx >= self.steps.length - 1) {
+      self.idx = 0;
+      self._renderCurrent(true, "replay");
+    } else {
+      DSL.emit("playToggle", { playing: true, step: self.steps[self.idx], idx: self.idx, total: self.steps.length, sublab: self.sublab });
+    }
+    self.playing = true;
+    self._renderCurrent(false);
+    clearInterval(self.timer);
+    var ms = Math.max(280, Math.round(980 / self.speed));
+    self.timer = setInterval(function () {
+      if (self.idx < self.steps.length - 1) {
+        self.idx += 1;
+        self._renderCurrent(true, "auto");
+      } else {
+        self.pause();
+        self._renderCurrent(false);
+      }
+    }, ms);
+  };
+
+  Player.prototype.pause = function () {
+    var wasPlaying = this.playing;
+    this.playing = false;
+    clearInterval(this.timer);
+    this.timer = null;
+    if (this.btnPlay && this.steps.length) {
+      this.btnPlay.textContent = (this.idx >= this.steps.length - 1 && this.steps.length > 1) ? "↻ 重播" : "▶ 播放";
+    }
+    if (wasPlaying) {
+      DSL.emit("playToggle", { playing: false, step: this.steps[this.idx], idx: this.idx, total: this.steps.length, sublab: this.sublab });
+    }
+  };
+
+  Player.prototype.togglePlay = function () {
+    if (this.playing) this.pause();
+    else this.play();
+  };
+
+  Player.prototype.destroy = function () {
+    this.playing = false;
+    clearInterval(this.timer);
+    this.timer = null;
+    if (DSL.activePlayer === this) DSL.activePlayer = null;
+  };
+
+  DSL.Player = Player;
+})(window);

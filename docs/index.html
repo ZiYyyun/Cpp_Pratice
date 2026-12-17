@@ -1,132 +1,103 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#151822">
-  <meta name="description" content="跟着自己的 C++ 源码学数据结构。逐步播放动画，先猜结果，再动手实现。">
-  <title>数据结构实验室 · C++</title>
-  <link rel="stylesheet" href="assets/study.css">
-  <script defer src="assets/sources.js"></script>
-  <script defer src="assets/lessons.js"></script>
-  <script defer src="assets/practice-lessons.js"></script>
-  <script defer src="assets/lesson-tools.js"></script>
-  <script defer src="assets/core-operations.js"></script>
-  <script defer src="assets/practice-operations.js"></script>
-  <script defer src="assets/tree-operations.js"></script>
-  <script defer src="assets/study.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>指针与数组 · 数据结构实验室 (Silicon &amp; C++11 Edition)</title>
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到实验</a>
-  <header class="topbar">
-    <a class="brand" href="#pointers/offset">
-      <span class="brand-mark" aria-hidden="true">&gt;_</span>
-      <span>数据结构实验室</span>
-    </a>
-    <div class="top-actions">
-      <span class="language">C++11</span>
-      <a class="repo-link" href="https://github.com/ZiYyyun/Cpp_Pratice">GitHub <span aria-hidden="true">↗</span></a>
+  <!-- Dark Terminal Global Topbar -->
+  <header class="global-banner">
+    <div class="banner-left">
+      <button id="roadmap-toggle-btn" class="roadmap-toggle-btn" type="button" aria-label="展开或收起学习路线">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M3 6h18M3 12h18M3 18h18"/>
+        </svg>
+      </button>
+      <a href="#pointers/offset" class="lab-brand">
+        <span class="terminal-badge" aria-hidden="true">&gt;_</span>
+        <span class="lab-brand-name">数据结构实验室</span>
+        <span class="lab-edition-pill">SILICON X-RAY</span>
+      </a>
+    </div>
+
+    <div class="banner-right">
+      <button id="cmd-open-btn" class="banner-btn" type="button" title="全局检索 10 章 30 个子实验 (Ctrl+K)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <span class="hide-sm">搜索实验</span>
+        <kbd class="banner-kbd hide-sm">Ctrl K</kbd>
+      </button>
+
+      <span class="cpp-std-pill mono">C++11</span>
+
+      <button id="audio-toggle-btn" class="banner-btn" type="button" title="切换算法声学反馈">
+        <span id="audio-icon">🔊</span>
+        <span id="audio-text" class="hide-sm">音效</span>
+      </button>
+
+      <button id="theme-toggle-btn" class="banner-btn" type="button" title="切换浅色草稿实验室 / 深色黑曜石模式">
+        <span id="theme-icon">🌙</span>
+        <span id="theme-text" class="hide-sm">深色</span>
+      </button>
     </div>
   </header>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <button type="button" id="menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="chapters">学习路线 <span aria-hidden="true">⌄</span></button>
-      <nav id="chapters" aria-label="学习路线"></nav>
+  <div class="workspace-shell">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Left Learning Roadmap Sidebar -->
+    <aside id="roadmap-sidebar" class="roadmap-sidebar" aria-label="学习路线">
+      <div class="roadmap-head">
+        <div class="roadmap-title-row">
+          <span class="roadmap-heading">学习路线</span>
+          <span id="mastery-counter" class="mastery-counter mono">0 / 30 实验</span>
+        </div>
+        <div class="roadmap-progress-track">
+          <div id="mastery-bar-fill" class="roadmap-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <nav id="roadmap-nav" class="roadmap-nav"></nav>
+
+      <div class="roadmap-foot">
+        <span><kbd>Space</kbd> 播放/暂停</span>
+        <span><kbd>←</kbd><kbd>→</kbd> 单步</span>
+      </div>
     </aside>
 
-    <main id="main" tabindex="-1">
-      <noscript><p>开启 JavaScript 后即可切换章节和播放实验。</p></noscript>
-      <div id="lesson-content" hidden>
-        <section class="hero" aria-labelledby="chapter-title">
-          <div class="hero-copy">
-            <p id="chapter-id" class="eyebrow"></p>
-            <h1 id="chapter-title"></h1>
-            <p id="chapter-intro"></p>
-          </div>
-          <div class="hero-art" aria-hidden="true">
-            <span class="art-tile art-tile-back"></span>
-            <span class="art-tile art-tile-front"></span>
-            <code id="chapter-formula"></code>
-          </div>
-        </section>
-
-        <div class="lesson-tabs" id="lesson-tabs" role="tablist" aria-label="本章实验"></div>
-
-        <section class="workspace" id="experiment" role="tabpanel">
-          <section class="panel visual-panel" aria-labelledby="diagram-title">
-            <header class="panel-header">
-              <h2 id="diagram-title"></h2>
-              <span id="step-count" class="step-count"></span>
-            </header>
-            <div id="scenarios" class="scenarios" role="group" aria-label="切换演示用例" hidden></div>
-            <div id="scene" class="scene">
-              <div id="edge-layer" class="edge-layer" aria-hidden="true"></div>
-              <div id="node-layer" class="node-layer"></div>
-            </div>
-            <p id="scene-hint" class="scene-hint" hidden>点数组格子，跳到那一轮。</p>
-            <dl id="runtime" class="runtime" aria-label="当前状态"></dl>
-            <div class="playback">
-              <div class="controls" aria-label="动画控制">
-                <button type="button" id="previous" class="control" title="上一步" aria-label="上一步">←</button>
-                <button type="button" id="play" class="control primary"><span id="play-icon" aria-hidden="true">▶</span><span id="play-label">播放</span></button>
-                <button type="button" id="next" class="control" title="下一步" aria-label="下一步">→</button>
-                <button type="button" id="reset" class="control" title="回到开头" aria-label="回到开头">↺</button>
-                <select id="speed" aria-label="播放速度">
-                  <option value="1">1×</option>
-                  <option value="0.7">0.7×</option>
-                  <option value="1.5">1.5×</option>
-                  <option value="2">2×</option>
-                </select>
-              </div>
-              <div id="timeline" class="timeline" role="group" aria-label="跳转到指定步骤"></div>
-            </div>
-          </section>
-
-          <section class="explanation" id="step-note" aria-live="polite">
-            <span class="note-icon" aria-hidden="true">↳</span>
-            <div>
-              <h2 id="step-title"></h2>
-              <p id="step-detail"></p>
-            </div>
-          </section>
-
-          <section class="panel code-panel" aria-labelledby="code-title">
-            <header class="panel-header">
-              <div class="code-heading">
-                <p id="source-mode" class="eyebrow"></p>
-                <h2 id="code-title"></h2>
-              </div>
-              <a id="source-link" class="source-link" target="_blank" rel="noopener">看文件 <span aria-hidden="true">↗</span></a>
-            </header>
-            <div class="code-path">
-              <span id="source-name"></span>
-              <a id="draft-link" target="_blank" rel="noopener" hidden>打开 .cpp 草稿 ↗</a>
-            </div>
-            <div id="code-scroll" class="code-scroll" tabindex="0" aria-label="C++ 源码">
-              <pre><code id="code-list"></code></pre>
-            </div>
-          </section>
-        </section>
-
-        <div class="follow-up">
-          <section class="panel exercise" aria-labelledby="prediction-title">
-            <h2 id="prediction-title">先猜一下</h2>
-            <p id="question"></p>
-            <div id="options" class="options" role="group" aria-labelledby="question"></div>
-            <p id="feedback" class="feedback" aria-live="polite" hidden></p>
-          </section>
-          <section class="panel exercise" aria-labelledby="practice-title">
-            <h2 id="practice-title">动手写</h2>
-            <p id="practice"></p>
-          </section>
-        </div>
-        <nav class="footer-nav" aria-label="上下章">
-          <a id="previous-chapter"></a>
-          <a id="next-chapter"></a>
-        </nav>
-      </div>
-    </main>
+    <!-- Main 7-Layer Experiment Stage -->
+    <main id="lab-main" class="lab-main" tabindex="-1"></main>
   </div>
+
+  <!-- Ctrl+K Command Palette -->
+  <div id="cmd-modal" class="cmd-modal" hidden>
+    <div id="cmd-backdrop" class="cmd-backdrop"></div>
+    <div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="实验快速跳转">
+      <div class="cmd-search-bar">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input id="cmd-input" type="text" placeholder="搜索 10 章 30 个实验（如：指针偏移、KMP、广义表、后序析构、快排、负数取模）..." autocomplete="off" />
+        <kbd>ESC</kbd>
+      </div>
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <div id="toast-area" class="toast-area" aria-live="polite"></div>
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  <div id="companion-root"></div>
+
+  <!-- Scripts in strict dependency order (file:// and http:// compatible) -->
+  <script src="js/core.js"></script>
+  <script src="js/chapters-meta.js"></script>
+  <script src="js/labs-a-linear.js"></script>
+  <script src="js/labs-b-mid.js"></script>
+  <script src="js/labs-b-adv.js"></script>
+  <script src="js/companion.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
